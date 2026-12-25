@@ -1,3 +1,4 @@
+
 package dev.solace;
 
 import java.io.IOException;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 
 public class SolaceMod implements ModInitializer {
+
     private final Properties data = new Properties();
     private Path dataFile;
 
@@ -31,50 +33,78 @@ public class SolaceMod implements ModInitializer {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
+
             if (isRecordedDead(player)) {
                 player.connection.disconnect(Component.literal(
-                    "You died. Your story in Solace is over."));
+                    "You died. Your story in Solace is over."
+                ));
             }
         });
 
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
             if (entity instanceof ServerPlayer player) {
-                data.setProperty(player.getUUID() + ".dead", "true");
+                data.setProperty(
+                    player.getUUID() + ".dead", "true"
+                );
+
                 saveData();
+
                 player.connection.disconnect(Component.literal(
-                    "You died. Your story in Solace is over."));
+                    "You died. Your story in Solace is over."
+                ));
             }
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+
                 if (player.level().dimension() == Level.NETHER) {
                     awardTitle(player, "Nether Wanderer");
+
                 } else if (player.level().dimension() == Level.END) {
                     awardTitle(player, "End Wanderer");
                 }
             }
         });
 
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-            dispatcher.register(Commands.literal("journey").executes(context -> {
-                ServerPlayer player = context.getSource().getPlayerOrException();
-                String titles = data.getProperty(player.getUUID() + ".titles", "None yet");
-                player.sendSystemMessage(Component.literal(
-                    "Journey of " + player.getName().getString()));
-                player.sendSystemMessage(Component.literal("Titles: " + titles));
-                return 1;
-            }))
+        CommandRegistrationCallback.EVENT.register(
+            (dispatcher, registryAccess, environment) ->
+                dispatcher.register(
+                    Commands.literal("journey")
+                        .executes(context -> {
+                            ServerPlayer player =
+                                context.getSource().getPlayerOrException();
+
+                            String titles = data.getProperty(
+                                player.getUUID() + ".titles",
+                                "None yet"
+                            );
+
+                            player.sendSystemMessage(Component.literal(
+                                "Journey of " + player.getName().getString()
+                            ));
+
+                            player.sendSystemMessage(Component.literal(
+                                "Titles: " + titles
+                            ));
+
+                            return 1;
+                        })
+                )
         );
     }
 
     private boolean isRecordedDead(ServerPlayer player) {
-        return Boolean.parseBoolean(data.getProperty(player.getUUID() + ".dead", "false"));
+        return Boolean.parseBoolean(
+            data.getProperty(player.getUUID() + ".dead", "false")
+        );
     }
 
-    private void loadData(MinecraftServer server) {
+    private synchronized void loadData(MinecraftServer server) {
         data.clear();
-        dataFile = server.getWorldPath(LevelResource.ROOT).resolve("solace.properties");
+
+        dataFile = server.getWorldPath(LevelResource.ROOT)
+            .resolve("solace.properties");
 
         if (!Files.exists(dataFile)) {
             return;
@@ -83,33 +113,53 @@ public class SolaceMod implements ModInitializer {
         try (Reader reader = Files.newBufferedReader(dataFile)) {
             data.load(reader);
         } catch (IOException exception) {
-            throw new IllegalStateException("Could not load Solace data: " + dataFile, exception);
+            throw new IllegalStateException(
+                "Could not load Solace data: " + dataFile,
+                exception
+            );
         }
     }
 
-    private void saveData() {
+    private synchronized void saveData() {
         if (dataFile == null) {
             return;
         }
 
-        Path temporaryFile = dataFile.resolveSibling(dataFile.getFileName() + ".tmp");
+        Path temporaryFile = dataFile.resolveSibling(
+            dataFile.getFileName() + ".tmp"
+        );
+
         try {
             try (Writer writer = Files.newBufferedWriter(temporaryFile)) {
                 data.store(writer, "Solace SMP persistent player records");
             }
+
             try {
-                Files.move(temporaryFile, dataFile,
-                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException atomicMoveUnavailable) {
-                Files.move(temporaryFile, dataFile, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(
+                    temporaryFile,
+                    dataFile,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE
+                );
+            } catch (IOException exception) {
+                Files.move(
+                    temporaryFile,
+                    dataFile,
+                    StandardCopyOption.REPLACE_EXISTING
+                );
             }
+
         } catch (IOException exception) {
-            System.err.println("[Solace] ERROR: Could not save persistent data: " + exception);
+            System.err.println(
+                "[Solace] ERROR: Could not save persistent data: "
+                + exception
+            );
         }
     }
 
     private void awardTitle(ServerPlayer player, String title) {
         String key = player.getUUID() + ".titles";
+
         String current = data.getProperty(key, "");
 
         for (String existing : current.split(", ")) {
@@ -118,8 +168,15 @@ public class SolaceMod implements ModInitializer {
             }
         }
 
-        data.setProperty(key, current.isEmpty() ? title : current + ", " + title);
+        data.setProperty(
+            key,
+            current.isEmpty() ? title : current + ", " + title
+        );
+
         saveData();
-        player.sendSystemMessage(Component.literal("Title earned: " + title));
+
+        player.sendSystemMessage(Component.literal(
+            "Title earned: " + title
+        ));
     }
 }
