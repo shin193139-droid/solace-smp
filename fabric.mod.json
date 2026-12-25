@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "solace",
+  "version": "${version}",
+  "name": "Solace SMP",
+  "description": "Solace SMP milestone 1 for Minecraft Java 26.3: persistent death records, exploration titles, and the Journey command.",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.solace.SolaceMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": ">=0.170.0"
+  }
+}
